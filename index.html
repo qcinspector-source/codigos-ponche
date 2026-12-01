@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Códigos de ponche · Primaview</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#170845; --blue:#34A2F3; --ok:#16A34A; --okSoft:#DCFCE7; --warn:#D97706; --warnSoft:#FEF3C7; --bad:#DC2626; --badSoft:#FEE2E2; --ink:#0f172a; --muted:#64748b; --line:#E2E8F0; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family:'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; background:#0B1220; color:#fff; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  [hidden] { display:none !important; }
+
+  .wrap { max-width:1200px; margin:0 auto; padding:14px; display:flex; flex-direction:column; gap:12px; min-height:100vh; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .top h1 { margin:0; font-size:clamp(20px,2.6vw,30px); font-weight:800; }
+  .sub { color:#94a3b8; font-size:14px; margin-top:2px; }
+  .clock { font-size:clamp(28px,4vw,48px); font-weight:800; font-variant-numeric:tabular-nums; }
+  .acts { display:flex; gap:8px; }
+  .ghost { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.25); border-radius:12px; padding:8px 12px; font-weight:800; }
+  #bAdm { opacity:.5; }
+
+  .stage { position:relative; border-radius:24px; overflow:hidden; background:#000; aspect-ratio:16/9; max-height:72vh; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.45); }
+  @media (orientation:portrait) and (max-width:900px) { .stage { aspect-ratio:3/4; max-height:68vh; } }
+  .stage video, .stage #foto { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+  .stage #foto { display:none; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; transform:scaleX(-1); pointer-events:none; }
+  .hint { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); background:rgba(11,18,32,.75); padding:10px 18px; border-radius:999px; font-weight:800; font-size:clamp(15px,2vw,22px); white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; }
+  .big { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:none; border-radius:28px; background:#22C55E; color:#fff; font-weight:800; font-size:clamp(22px,4vw,40px); padding:28px 44px; box-shadow:0 18px 40px rgba(0,0,0,.35); z-index:3; }
+  .big:disabled { opacity:.6; }
+  .stage.cardOn .big { display:none; }
+  .msg { background:rgba(255,255,255,.08); border-radius:16px; padding:14px 18px; font-weight:700; line-height:1.5; }
+
+  /* Tarjeta de la persona: grande al centro; al tocarla pasa a la esquina */
+  .card { --ac:var(--ok); --acs:var(--okSoft); position:fixed; left:50%; top:50%; width:min(640px,94vw); max-height:92vh; overflow:auto; transform:translate(-50%,-50%); opacity:0; visibility:hidden; pointer-events:none; z-index:60; cursor:pointer;
+    background:#fff; color:var(--ink); border-radius:30px; padding:24px 28px 18px; display:flex; flex-direction:column; gap:16px; box-shadow:0 30px 90px rgba(0,0,0,.6), 0 0 0 100vmax rgba(5,10,20,.35); border-top:8px solid var(--ac); }
+  .card.on { opacity:1; visibility:visible; pointer-events:auto; animation:cardIn .28s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes cardIn { from { opacity:0; transform:translate(-50%,-50%) scale(.9); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+  .card.warn { --ac:var(--warn); --acs:var(--warnSoft); } .card.unk { --ac:var(--bad); --acs:var(--badSoft); }
+  .c-top { display:flex; gap:18px; align-items:center; }
+  .c-ph { position:relative; flex-shrink:0; }
+  .card img { width:104px; height:104px; border-radius:50%; object-fit:cover; background:#EEF2F7; display:block; box-shadow:0 0 0 5px #fff, 0 0 0 9px var(--ac); }
+  .c-ok { position:absolute; right:-4px; bottom:-4px; width:34px; height:34px; border-radius:50%; background:var(--ac); color:#fff; display:grid; place-items:center; font-weight:800; font-size:18px; box-shadow:0 0 0 4px #fff; }
+  .c-who { min-width:0; }
+  .c-hi { font-size:16px; font-weight:800; color:var(--ac); }
+  .nm { font-size:clamp(24px,3vw,34px); font-weight:800; line-height:1.08; overflow-wrap:anywhere; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chips span { background:#EEF2F7; color:#334155; border-radius:999px; padding:4px 11px; font-size:13px; font-weight:800; }
+  .chips span.p { background:var(--acs); color:var(--ink); }
+  .numbox { background:var(--acs); border-radius:22px; padding:14px 18px 10px; text-align:center; }
+  .lb { font-size:15px; font-weight:800; color:#475569; }
+  .num { font-size:clamp(70px,11vw,128px); font-weight:800; line-height:1; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+  .card.warn .num, .card.unk .num { font-size:clamp(22px,3vw,32px); letter-spacing:0; padding:10px 0 6px; color:#7C2D12; }
+  .c-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:800; font-size:15px; color:var(--ac); }
+  .c-tap { color:#94A3B8; font-size:12.5px; font-weight:700; }
+  .card.mini { left:auto; right:12px; top:12px; transform:none; width:min(340px,72vw); padding:10px 14px; gap:6px; border-radius:18px; border-top-width:0; border-left:6px solid var(--ac); box-shadow:0 12px 30px rgba(0,0,0,.5); animation:none; }
+  .card.mini .c-top { gap:10px; } .card.mini img { width:44px; height:44px; box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--ac); }
+  .card.mini .c-ok, .card.mini .c-hi, .card.mini .chips, .card.mini .c-foot, .card.mini .lb { display:none; }
+  .card.mini .nm { font-size:15px; }
+  .card.mini .numbox { position:absolute; right:10px; top:50%; transform:translateY(-50%); padding:4px 12px; border-radius:12px; }
+  .card.mini .num { font-size:28px; } .card.mini.warn .num, .card.mini.unk .num { font-size:12px; padding:0; max-width:110px; }
+  .card.mini .c-who { padding-right:92px; }
+  @media (max-width:600px) { .card { padding:18px; gap:12px; } .card img { width:76px; height:76px; } .num { font-size:clamp(64px,22vw,110px); } .c-foot { flex-direction:column; align-items:flex-start; gap:4px; } }
+
+  /* Administración: registrar rostros */
+  .adm { background:#fff; color:var(--ink); border-radius:20px; padding:16px 18px; display:flex; flex-direction:column; gap:10px; }
+  .adm h2 { margin:0; font-size:18px; }
+  .adm p { margin:0; color:var(--muted); line-height:1.5; }
+  .adm-top { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; }
+  .adm input[type=search] { padding:10px 12px; border:1.5px solid var(--line); border-radius:12px; font:inherit; }
+  .elist { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:8px; max-height:360px; overflow:auto; }
+  .erow { display:flex; gap:10px; align-items:center; border:1.5px solid var(--line); border-radius:14px; padding:8px 10px; }
+  .erow img { width:40px; height:40px; border-radius:10px; object-fit:cover; background:#EEF2F7; flex-shrink:0; }
+  .erow div { min-width:0; flex:1; }
+  .erow b { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .erow small { font-weight:700; color:var(--muted); } .erow small.ok { color:#0B7A5B; }
+  .btn { border:none; border-radius:12px; padding:9px 14px; font-weight:800; }
+  .btn.dark { background:var(--navy); color:#fff; } .btn.soft { background:#EEF2F7; color:var(--ink); } .btn.line { background:#fff; color:var(--ink); border:1.5px solid var(--line); }
+  dialog { border:none; border-radius:18px; padding:18px; width:min(460px,94vw); color:var(--ink); }
+  dialog::backdrop { background:rgba(5,10,20,.55); }
+  dialog h3 { margin:0 0 8px; }
+  dialog p { color:var(--muted); line-height:1.5; margin:0 0 10px; }
+  dialog label.consent { display:flex; gap:8px; align-items:flex-start; margin:12px 0; font-weight:700; line-height:1.4; }
+  dialog input[type=password] { width:100%; padding:12px; border:1.5px solid var(--line); border-radius:12px; font:inherit; font-size:22px; letter-spacing:.2em; text-align:center; }
+  .shots { display:flex; gap:8px; margin:6px 0; } .shots span { width:18px; height:18px; border-radius:50%; background:#dfe4ee; } .shots span.on { background:#12A37A; }
+  .dfoot { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  dialog.side { position:fixed; right:16px; bottom:16px; left:auto; top:auto; margin:0; }
+
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#fff; color:var(--ink); border-radius:14px; padding:12px 18px; font-weight:700; box-shadow:0 10px 30px rgba(0,0,0,.35); z-index:100; border-left:5px solid var(--blue); max-width:92vw; }
+  .toast.ok { border-color:var(--ok); } .toast.err { border-color:var(--bad); }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><h1>📸 <span id="tTitle"></span></h1><div class="sub" id="sub"></div></div>
+    <div class="clock" id="clock"></div>
+    <div class="acts"><button class="ghost" id="bLang" type="button"></button><button class="ghost" id="bAdm" type="button">⚙️</button></div>
+  </header>
+  <div class="stage" id="stage">
+    <video id="vid" autoplay muted playsinline></video>
+    <img id="foto" alt="">
+    <canvas id="cv"></canvas>
+    <button class="big" id="big" type="button" hidden></button>
+    <div class="hint" id="hint"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="admin"></div>
+</div>
+
+<div class="card" id="card" role="button" tabindex="0">
+  <div class="c-top">
+    <div class="c-ph"><img id="cFoto" alt=""><span class="c-ok" id="cIco">✓</span></div>
+    <div class="c-who"><div class="c-hi" id="cHi"></div><div class="nm" id="cNom"></div><div class="chips" id="cChips"></div></div>
+  </div>
+  <div class="numbox"><div class="lb" id="cLb"></div><div class="num" id="cNum"></div></div>
+  <div class="c-foot"><span id="cMsg"></span><span class="c-tap" id="cTap"></span></div>
+</div>
+<input type="file" id="fi" accept="image/*" capture="user" hidden>
+
+<script>
+/* ===== Configuración: llega una sola vez en el enlace (?api=…&k=…) y se queda guardada en esta tablet ===== */
+var CFG_KEY = 'pvcodigos_cfg', LANG_KEY = 'pvcodigos_lang';   // nombres propios: no choca con la ponchadora que ya está en uso
+var CFG = (function () {
+  var q = new URLSearchParams(location.search), c = {};
+  try { c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) {}
+  if (q.get('api') && q.get('k')) {
+    c = { api: q.get('api'), k: q.get('k') };
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  }
+  c.api = String(c.api || '').replace(/\/a\/macros\/[^\/]+\/s\//, '/macros/s/').replace(/\/a\/[^\/]+\/macros\/s\//, '/macros/s/');
+  return c;
+})();
+var LANG = (function () { try { return localStorage.getItem(LANG_KEY) || 'es'; } catch (e) { return 'es'; } })();
+
+var TX = {
+  title: ['Códigos de ponche', 'Punch codes'],
+  sub: ['{n} rostros registrados · párate frente a la cámara', '{n} faces registered · stand in front of the camera'],
+  loading: ['Cargando el detector…', 'Loading the detector…'],
+  look: ['Mira a la cámara para ver tu número de ponche', 'Look at the camera to see your punch number'],
+  closer: ['Acércate un poco más', 'Come a little closer'],
+  tap: ['Tócame para ver mi número', 'Tap me to see my number'],
+  tap_h: ['Toca el botón verde y tómate la foto', 'Tap the green button and take your photo'],
+  reading: ['Reconociendo…', 'Recognizing…'],
+  nf: ['No se vio bien la cara. Toca otra vez y mira de frente, con buena luz.', 'Face not clear. Tap again and look straight, with good light.'],
+  hi: ['Hola {n} 👋', 'Hi {n} 👋'],
+  your_num: ['Tu número de ponche', 'Your punch number'],
+  punch_now: ['Ya puedes ponchar', 'You can punch now'],
+  absent: ['Hoy estás marcado como ausente', 'Today you are marked absent'],
+  no_asig: ['Todavía no tienes asignación para hoy', 'You have no assignment for today yet'],
+  ask_sup: ['Pregunta a tu supervisor', 'Ask your supervisor'],
+  unknown: ['No te reconozco', 'I don’t recognize you'],
+  ask_hr: ['Pide que registren tu rostro', 'Ask to have your face registered'],
+  tap_min: ['Toca la tarjeta para pasarla a la esquina', 'Tap the card to move it to the corner'],
+  setup: ['Esta pantalla no está configurada. Abre el enlace de configuración que llegó por correo.', 'This screen is not set up. Open the setup link from the email.'],
+  e_lib: ['No se pudo cargar el detector. Revisa el internet y recarga.', 'Could not load the detector. Check the internet and reload.'],
+  e_cam: ['No hay permiso para la cámara. Permite la cámara en el navegador y recarga.', 'No camera permission. Allow the camera in the browser and reload.'],
+  nocam: ['La cámara en vivo está bloqueada en este equipo, por eso pide foto. Toca el candado junto a la dirección → Cámara → Permitir, y recarga.', 'The live camera is blocked on this device, so it asks for a photo. Tap the lock next to the address → Camera → Allow, and reload.'],
+  e_photo: ['No se pudo leer la foto.', 'Could not read the photo.'],
+  code_t: ['Administración', 'Administration'],
+  code_q: ['Escribe el código de administración', 'Type the admin code'],
+  bad_code: ['Código incorrecto', 'Wrong code'],
+  enter: ['Entrar', 'Enter'], close: ['Cerrar', 'Close'], cancel: ['Cancelar', 'Cancel'],
+  adm_t: ['Rostros del personal', 'Staff faces'],
+  adm_lead: ['Registra la cara de cada empleado con su permiso. Se guarda solo una huella numérica de la cara, no la foto. El número que verá es el código del proyecto donde lo asignaste hoy en el distribuidor.', 'Register each employee’s face with their permission. Only a numeric face signature is stored, not the photo. The number they see is the code of the project you assigned them to today in the distributor.'],
+  search: ['Buscar empleado', 'Search employee'],
+  has: ['Rostro registrado', 'Face registered'], no: ['Sin rostro', 'No face'],
+  today_abs: ['ausente hoy', 'absent today'], today_none: ['sin asignación hoy', 'no assignment today'],
+  exit: ['Salir de administración', 'Exit administration'], full: ['Pantalla completa', 'Full screen'],
+  enroll_lead: ['El empleado se para frente a la cámara. Se toman 4 fotos solas mientras mueve un poco la cara.', 'The employee stands in front of the camera. 4 shots are taken automatically while they move their face slightly.'],
+  enroll_lead_photo: ['Se abre la cámara 4 veces: toma una selfie de frente cada vez, moviendo un poco la cara entre cada una.', 'The camera opens 4 times: take a front selfie each time, moving the face slightly between them.'],
+  consent: ['El empleado está de acuerdo en usar su rostro solo para mostrarle su número de ponche. Se puede borrar cuando lo pida.', 'The employee agrees to use their face only to show their punch number. It can be deleted on request.'],
+  e_consent: ['Marca que el empleado está de acuerdo.', 'Check that the employee agrees.'],
+  start: ['Empezar', 'Start'],
+  look_enroll: ['Mira a la cámara…', 'Look at the camera…'],
+  shot: ['Toma {n} de 4', 'Shot {n} of 4'], move: ['mueve un poco la cara', 'move your face slightly'],
+  next_photo: ['Bien. Toca el botón verde para la siguiente foto.', 'Good. Tap the green button for the next photo.'],
+  saving: ['Guardando…', 'Saving…'], enrolled: ['Rostro de {n} registrado', '{n}’s face registered'],
+  notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.']
+};
+function t(k, v) { var s = (TX[k] || [k, k])[LANG === 'en' ? 1 : 0]; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); }); return s; }
+
+/* ===== Utilidades ===== */
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+function toast(m, kind) { var x = el('div', 'toast ' + (kind || ''), m); document.body.appendChild(x); setTimeout(function () { x.remove(); }, kind === 'err' ? 7000 : 4000); }
+function hint(txt) { $('hint').textContent = txt; $('hint').style.display = txt ? '' : 'none'; }
+function avatar(name) {
+  var p = (String(name || '?').trim() || '?').split(/\s+/), ini = ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#DBEAFE"/><text x="32" y="41" font-family="Arial" font-size="26" font-weight="700" text-anchor="middle" fill="#1E40AF">' + ini.replace(/[<&]/g, '') + '</text></svg>');
+}
+var FOTO_CACHE = {};
+function ponFoto(img, url, name) {
+  img.src = url || avatar(name);
+  img.onerror = function () {   // foto de Drive que el navegador no puede abrir: se pide a la app
+    img.onerror = function () { img.onerror = null; img.src = avatar(name); };
+    var m = String(url || '').match(/googleusercontent\.com\/d\/([\w-]{10,})/);
+    if (!m) { img.src = avatar(name); return; }
+    if (!FOTO_CACHE[m[1]]) FOTO_CACHE[m[1]] = run('getFotoDrive', { id: m[1] }).then(function (r) { return 'data:' + r.tipo + ';base64,' + r.base64; });
+    FOTO_CACHE[m[1]].then(function (u) { img.src = u; }).catch(function () { img.src = avatar(name); });
+  };
+}
+/** Llamada a la app de Apps Script (POST sin encabezados especiales: no necesita permisos extra del navegador). */
+function run(fn, p) {
+  if (!CFG.api || !CFG.k) return Promise.reject(new Error(t('setup')));
+  return fetch(CFG.api, { method: 'POST', body: JSON.stringify({ fn: fn, p: Object.assign({ k: CFG.k, code: KS.code || '' }, p || {}), lang: LANG }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j.r; });
+}
+
+/* ===== Estado ===== */
+var FA = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
+var KS = { d: null, matcher: null, porId: {}, hist: [], showing: '', hideAt: 0, busy: false, listo: false, foto: false, enrol: null, code: '' };
+
+function pintaTextos() {
+  $('tTitle').textContent = t('title'); $('bLang').textContent = LANG === 'en' ? 'ES' : 'EN'; document.documentElement.lang = LANG;
+  if (KS.d) $('sub').textContent = t('sub', { n: KS.matcher ? KS.matcher.labeledDescriptors.length : 0 });
+  if (KS.foto) $('big').textContent = '📸 ' + t('tap');
+  if (KS.listo && !KS.showing && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look'));
+  if (KS.d && KS.d.admin) pintarAdmin();
+}
+setInterval(function () { $('clock').textContent = new Date().toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }, 1000);
+
+function cargarDatos() {
+  return run('getKiosco').then(function (d) {
+    KS.d = d; KS.porId = {}; d.empleados.forEach(function (e) { KS.porId[e.id] = e; });
+    var lab = d.empleados.filter(function (e) { return e.desc && e.desc.length; })
+      .map(function (e) { return new faceapi.LabeledFaceDescriptors(e.id, e.desc.map(function (x) { return new Float32Array(x); })); });
+    KS.matcher = lab.length ? new faceapi.FaceMatcher(lab, d.umbral || 0.5) : null;
+    $('sub').textContent = t('sub', { n: lab.length });
+    if (d.admin) pintarAdmin(); else clearNode($('admin'));
+  });
+}
+function cargarScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(t('e_lib'))); }; document.head.appendChild(s); }); }
+function aviso(txt) { clearNode($('msg')); if (txt) $('msg').appendChild(el('div', 'msg', '⚠️ ' + txt)); }
+
+function iniciar() {
+  pintaTextos();
+  if (!CFG.api || !CFG.k) { hint(''); aviso(t('setup')); return; }
+  hint('⏳ ' + t('loading'));
+  cargarScript(FA + 'dist/face-api.js').then(function () {
+    return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FA + 'model/'), faceapi.nets.faceLandmark68TinyNet.loadFromUri(FA + 'model/'), faceapi.nets.faceRecognitionNet.loadFromUri(FA + 'model/')]);
+  }).then(cargarDatos).then(function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { cam: true };
+    return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false }).catch(function (e) { throw { cam: true, e: e }; });
+  }).then(function (st) {
+    $('vid').srcObject = st; return $('vid').play();
+  }).then(function () {
+    KS.listo = true; hint('🙂 ' + t('look')); bucle(); despierto(); refrescos();
+  }).catch(function (e) {
+    if (e && e.cam && KS.d) { modoFoto(); aviso(t('nocam')); refrescos(); return; }   // sin cámara en vivo: funciona con foto
+    hint(''); aviso((e && e.message) || String(e));
+  });
+}
+function despierto() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
+function refrescos() {
+  setInterval(function () { cargarDatos().catch(function () {}); }, 10 * 60 * 1000);   // empleados nuevos sin recargar
+  setInterval(function () {   // si mueves a alguien de proyecto, el número cambia; si registran caras en otra tablet, se bajan
+    run('getKioscoAsig').then(function (a) { KS.d.asig = a.asig; if (a.ver && a.ver !== KS.d.ver) cargarDatos().catch(function () {}); }).catch(function () {});
+  }, 30 * 1000);
+}
+
+/* ===== Cámara en vivo ===== */
+var OPTS = null;
+function bucle() {
+  if (KS.busy) return setTimeout(bucle, 120);
+  KS.busy = true; OPTS = OPTS || new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+  faceapi.detectSingleFace($('vid'), OPTS).withFaceLandmarks(true).withFaceDescriptor().then(function (r) {
+    KS.busy = false; dibujar(r);
+    if (KS.enrol) return tomaEnrol(r);
+    var now = Date.now();
+    if (!r) { KS.hist = []; if (now > KS.hideAt) ocultar(); return; }
+    if (r.detection.box.width < $('vid').videoWidth * 0.14) { hint('👣 ' + t('closer')); return; }
+    var m = KS.matcher ? KS.matcher.findBestMatch(r.descriptor) : null, id = m && m.label !== 'unknown' ? m.label : '?';
+    KS.hist.push(id); KS.hist = KS.hist.slice(-3);
+    if (KS.hist.filter(function (x) { return x === id; }).length >= 2) {   // 2 de 3 cuadros iguales: evita confusiones
+      mostrar(id);
+      if (id === '?' && now - (KS.lastRef || 0) > 20000) { KS.lastRef = now; cargarDatos().catch(function () {}); }   // quizá la acaban de registrar en otra tablet
+    }
+  }).catch(function () { KS.busy = false; }).then(function () { setTimeout(bucle, KS.enrol ? 250 : 180); });
+}
+function dibujar(r) {
+  var v = $('vid'), c = $('cv'); c.width = v.videoWidth; c.height = v.videoHeight; var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  if (!r) return; var b = r.detection.box; g.lineWidth = Math.max(3, c.width / 250); g.strokeStyle = KS.showing && KS.showing !== '?' ? '#22C55E' : '#60A5FA';
+  g.beginPath(); if (g.roundRect) g.roundRect(b.x, b.y, b.width, b.height, 18); else g.rect(b.x, b.y, b.width, b.height); g.stroke();
+}
+
+/* ===== Modo foto: cuando el navegador no deja la cámara en vivo ===== */
+function leerFoto(f) {
+  return new Promise(function (res, rej) {
+    var u = URL.createObjectURL(f), im = new Image();
+    im.onload = function () { var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c); };
+    im.onerror = function () { URL.revokeObjectURL(u); rej(new Error(t('e_photo'))); }; im.src = u;
+  });
+}
+function modoFoto() {
+  KS.foto = true; KS.listo = true; $('vid').style.display = 'none'; $('big').hidden = false; $('big').textContent = '📸 ' + t('tap'); hint('📸 ' + t('tap_h'));
+  var OPF = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 });
+  $('big').addEventListener('click', function () { $('fi').click(); });
+  $('fi').addEventListener('change', function () {
+    var f = $('fi').files[0]; $('fi').value = ''; if (!f) return;
+    $('big').disabled = true; hint('⏳ ' + t('reading'));
+    leerFoto(f).then(function (cv) {
+      $('foto').src = cv.toDataURL('image/jpeg', 0.8); $('foto').style.display = 'block';
+      return faceapi.detectSingleFace(cv, OPF).withFaceLandmarks(true).withFaceDescriptor();
+    }).then(function (r) {
+      $('big').disabled = false;
+      if (KS.enrol) { if (!r) { hint('🙂 ' + t('nf')); return; } KS.enrol.last = 0; tomaEnrol(r); if (KS.enrol && !KS.enrol.saving) hint('📸 ' + t('next_photo')); return; }
+      if (!r) { hint('🙂 ' + t('nf')); return; }
+      var buscar = function () { var m = KS.matcher ? KS.matcher.findBestMatch(r.descriptor) : null; return m && m.label !== 'unknown' ? m.label : '?'; }, id = buscar();
+      if (id === '?') return cargarDatos().catch(function () {}).then(function () { mostrar(buscar()); autoOff(); });
+      mostrar(id); autoOff();
+    }).catch(function (e) { $('big').disabled = false; hint('⚠️ ' + (e.message || e)); });
+  });
+}
+function autoOff() { clearTimeout(KS.tOff); KS.tOff = setTimeout(function () { ocultar(); $('foto').style.display = 'none'; hint('📸 ' + t('tap_h')); }, ((KS.d && KS.d.segundos) || 8) * 1000); }
+
+/* ===== Tarjeta ===== */
+function mostrar(id) {
+  var e = KS.porId[id], c = $('card');
+  KS.hideAt = Date.now() + ((KS.d && KS.d.segundos) || 8) * 1000;
+  if (KS.showing === id && c.classList.contains('on')) return;
+  KS.showing = id; c.classList.remove('mini', 'warn', 'unk');
+  var chips = $('cChips'); clearNode(chips);
+  var hora = new Date().toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit' });
+  if (e) {
+    ponFoto($('cFoto'), e.foto, e.nombre);
+    $('cHi').textContent = t('hi', { n: e.nombre.split(' ')[0] }); $('cNom').textContent = e.nombre;
+    var a = (KS.d.asig || {})[id];
+    if (a && !a.ausente && a.codigo) {
+      if (a.proyecto) chips.appendChild(el('span', 'p', '🏗️ ' + a.proyecto));
+      if (a.proceso) chips.appendChild(el('span', null, '⚙️ ' + a.proceso));
+      $('cLb').textContent = t('your_num'); $('cNum').textContent = a.codigo; $('cIco').textContent = '✓';
+      $('cMsg').textContent = '✅ ' + t('punch_now') + ' · ' + hora; hint('✅ ' + t('punch_now'));
+    } else {
+      c.classList.add('warn'); $('cIco').textContent = '!'; $('cLb').textContent = '';
+      $('cNum').textContent = a && a.ausente ? t('absent') : t('no_asig'); $('cMsg').textContent = '👉 ' + t('ask_sup'); hint('');
+    }
+  } else {
+    c.classList.add('unk'); $('cIco').textContent = '?'; $('cFoto').src = avatar('?');
+    $('cHi').textContent = ''; $('cNom').textContent = t('unknown'); $('cLb').textContent = ''; $('cNum').textContent = t('ask_hr'); $('cMsg').textContent = ''; hint('');
+  }
+  $('cTap').textContent = t('tap_min');
+  c.classList.add('on'); $('stage').classList.add('cardOn');
+}
+function toggleMini() {
+  var c = $('card'); if (!c.classList.contains('on')) return;
+  var mini = c.classList.toggle('mini'); $('stage').classList.toggle('cardOn', !mini); $('cTap').textContent = mini ? '' : t('tap_min');
+  if (mini) { if (KS.foto) { $('foto').style.display = 'none'; hint('📸 ' + t('tap_h')); } else hint('🙂 ' + t('look')); }
+  KS.hideAt = Date.now() + ((KS.d && KS.d.segundos) || 8) * 1000; if (KS.foto) autoOff();
+}
+function ocultar() { $('card').classList.remove('on', 'mini'); $('stage').classList.remove('cardOn'); KS.showing = ''; if (KS.listo && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look')); }
+
+/* ===== Administración ===== */
+function pedirCodigo() {
+  var d = el('dialog'); d.appendChild(el('h3', null, '⚙️ ' + t('code_t'))); d.appendChild(el('p', null, t('code_q')));
+  var i = el('input'); i.type = 'password'; i.inputMode = 'numeric'; i.autocomplete = 'off'; d.appendChild(i);
+  var f = el('div', 'dfoot'), cx = el('button', 'btn line', t('cancel')), ok = el('button', 'btn dark', t('enter')); cx.type = ok.type = 'button'; f.appendChild(cx); f.appendChild(ok); d.appendChild(f);
+  cx.addEventListener('click', function () { d.close(); });
+  function entrar() {
+    var v = i.value.trim(); if (!v) return; KS.code = v; ok.disabled = true;
+    cargarDatos().then(function () { if (!KS.d.admin) { KS.code = ''; toast(t('bad_code'), 'err'); ok.disabled = false; i.select(); } else d.close(); })
+      .catch(function (e) { KS.code = ''; ok.disabled = false; toast(e.message, 'err'); });
+  }
+  ok.addEventListener('click', entrar); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+  d.addEventListener('close', function () { d.remove(); }); document.body.appendChild(d); d.showModal(); i.focus();
+}
+function pintarAdmin() {
+  var a = $('admin'); clearNode(a); var bx = el('div', 'adm');
+  var top = el('div', 'adm-top'); top.appendChild(el('h2', null, '👤 ' + t('adm_t')));
+  var ac = el('div'); ac.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+  var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', function () { KS.code = ''; KS.d.admin = false; clearNode($('admin')); });
+  var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} KS.code = ''; KS.d.admin = false; clearNode($('admin')); });
+  ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
+  bx.appendChild(el('p', null, t('adm_lead')));
+  var q = el('input'); q.type = 'search'; q.placeholder = '🔍 ' + t('search'); bx.appendChild(q);
+  var g = el('div', 'elist'); bx.appendChild(g);
+  function lista() {
+    clearNode(g); var s = q.value.toLowerCase();
+    KS.d.empleados.filter(function (e) { return !s || (e.nombre + ' ' + e.id).toLowerCase().indexOf(s) !== -1; }).forEach(function (e) {
+      var r = el('div', 'erow'), im = el('img'); ponFoto(im, e.foto, e.nombre); r.appendChild(im);
+      var tx = el('div'), as = (KS.d.asig || {})[e.id];
+      tx.appendChild(el('b', null, e.nombre));
+      tx.appendChild(el('small', e.desc.length ? 'ok' : null, (e.desc.length ? '✓ ' + t('has') : '— ' + t('no')) + ' · ' + (as ? (as.ausente ? t('today_abs') : '#' + (as.codigo || '—') + ' ' + as.proyecto) : t('today_none'))));
+      r.appendChild(tx);
+      var b = el('button', 'btn ' + (e.desc.length ? 'line' : 'soft'), e.desc.length ? '↻' : '📸'); b.type = 'button'; b.addEventListener('click', function () { enrolar(e); }); r.appendChild(b);
+      g.appendChild(r);
+    });
+  }
+  q.addEventListener('input', lista); lista(); a.appendChild(bx);
+}
+function enrolar(e) {
+  if (!KS.listo) return toast(t('notready'), 'err');
+  var d = el('dialog'); d.appendChild(el('h3', null, '📸 ' + e.nombre)); d.appendChild(el('p', null, KS.foto ? t('enroll_lead_photo') : t('enroll_lead')));
+  var cl = el('label', 'consent'), cc = el('input'); cc.type = 'checkbox'; cl.appendChild(cc); cl.appendChild(el('span', null, t('consent'))); d.appendChild(cl);
+  var sh = el('div', 'shots'); for (var i = 0; i < 4; i++) sh.appendChild(el('span')); d.appendChild(sh);
+  var st = el('p', null, ''); d.appendChild(st);
+  var f = el('div', 'dfoot'), cx = el('button', 'btn line', t('close')), go = el('button', 'btn dark', '📸 ' + t('start')); cx.type = go.type = 'button'; f.appendChild(cx); f.appendChild(go); d.appendChild(f);
+  cx.addEventListener('click', function () { KS.enrol = null; d.close(); });
+  go.addEventListener('click', function () {
+    if (!cc.checked) return toast(t('e_consent'), 'err');
+    go.disabled = true; cl.hidden = true;
+    KS.enrol = { emp: e, desc: [], dots: sh, st: st, last: 0, fin: function () {
+      st.textContent = '⏳ ' + t('saving');
+      run('saveRostroKiosco', { empId: e.id, desc: KS.enrol.desc, consentimiento: true })
+        .then(function () { toast('✅ ' + t('enrolled', { n: e.nombre }), 'ok'); KS.enrol = null; d.close(); return cargarDatos(); })
+        .catch(function (er) { toast(er.message, 'err'); KS.enrol = null; d.close(); });
+    } };
+    st.textContent = '🙂 ' + t('look_enroll');
+    d.close(); d.classList.add('side'); d.show();   // la ventana se hace a un lado para que se vea la cámara
+    if (KS.foto) setTimeout(function () { $('big').click(); }, 50);
+  });
+  d.addEventListener('close', function () { if (!d.classList.contains('side') || !KS.enrol) d.remove(); });
+  document.body.appendChild(d); d.showModal();
+}
+function tomaEnrol(r) {
+  var E = KS.enrol, now = Date.now(); if (!E || E.saving) return;
+  if (!r || r.detection.score < 0.7) { E.st.textContent = '🙂 ' + t('look_enroll'); return; }
+  if (now - E.last < 700) return;   // tomas separadas para que la cara cambie un poco
+  E.last = now; E.desc.push(Array.prototype.slice.call(r.descriptor));
+  E.dots.children[E.desc.length - 1].classList.add('on');
+  E.st.textContent = t('shot', { n: E.desc.length }) + (E.desc.length < 4 ? ' · ' + t('move') : '');
+  if (E.desc.length >= 4) { E.saving = true; E.fin(); }
+}
+
+/* ===== Botones ===== */
+$('bLang').addEventListener('click', function () { LANG = LANG === 'en' ? 'es' : 'en'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} pintaTextos(); if (KS.showing) { var s = KS.showing; KS.showing = ''; mostrar(s); } });
+$('bAdm').addEventListener('click', function () { if (KS.d) pedirCodigo(); });
+$('card').addEventListener('click', toggleMini);
+$('card').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleMini(); } });
+iniciar();
+</script>
+</body>
+</html>
