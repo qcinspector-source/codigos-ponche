@@ -182,7 +182,8 @@ var TX = {
   shot: ['Toma {n} de 4', 'Shot {n} of 4'], move: ['mueve un poco la cara', 'move your face slightly'],
   next_photo: ['Bien. Toca el botón verde para la siguiente foto.', 'Good. Tap the green button for the next photo.'],
   saving: ['Guardando…', 'Saving…'], enrolled: ['Rostro de {n} registrado', '{n}’s face registered'],
-  notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.']
+  notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.'],
+  adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown']
 };
 function t(k, v) { var s = (TX[k] || [k, k])[LANG === 'en' ? 1 : 0]; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); }); return s; }
 
@@ -235,7 +236,7 @@ function cargarDatos() {
       .map(function (e) { return new faceapi.LabeledFaceDescriptors(e.id, e.desc.map(function (x) { return new Float32Array(x); })); });
     KS.matcher = lab.length ? new faceapi.FaceMatcher(lab, d.umbral || 0.5) : null;
     $('sub').textContent = t('sub', { n: lab.length });
-    if (d.admin) pintarAdmin(); else clearNode($('admin'));
+    if (d.admin) { ocultar(); hint('⚙️ ' + t('adm_mode')); pintarAdmin(); } else clearNode($('admin'));
   });
 }
 function cargarScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(t('e_lib'))); }; document.head.appendChild(s); }); }
@@ -275,6 +276,7 @@ function bucle() {
   faceapi.detectSingleFace($('vid'), OPTS).withFaceLandmarks(true).withFaceDescriptor().then(function (r) {
     KS.busy = false; dibujar(r);
     if (KS.enrol) return tomaEnrol(r);
+    if (KS.d && KS.d.admin) { if (KS.showing) ocultar(); hint('⚙️ ' + t('adm_mode')); return; }   // registrando caras: la tarjeta no estorba
     var now = Date.now();
     if (!r) { KS.hist = []; if (now > KS.hideAt) ocultar(); return; }
     if (r.detection.box.width < $('vid').videoWidth * 0.14) { hint('👣 ' + t('closer')); return; }
@@ -324,6 +326,7 @@ function autoOff() { clearTimeout(KS.tOff); KS.tOff = setTimeout(function () { o
 
 /* ===== Tarjeta ===== */
 function mostrar(id) {
+  if (KS.d && KS.d.admin) return;
   var e = KS.porId[id], c = $('card');
   KS.hideAt = Date.now() + ((KS.d && KS.d.segundos) || 8) * 1000;
   if (KS.showing === id && c.classList.contains('on')) return;
@@ -376,8 +379,8 @@ function pintarAdmin() {
   var a = $('admin'); clearNode(a); var bx = el('div', 'adm');
   var top = el('div', 'adm-top'); top.appendChild(el('h2', null, '👤 ' + t('adm_t')));
   var ac = el('div'); ac.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-  var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', function () { KS.code = ''; KS.d.admin = false; clearNode($('admin')); });
-  var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} KS.code = ''; KS.d.admin = false; clearNode($('admin')); });
+  var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', function () { KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); });
+  var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); });
   ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
   bx.appendChild(el('p', null, t('adm_lead')));
   var q = el('input'); q.type = 'search'; q.placeholder = '🔍 ' + t('search'); bx.appendChild(q);
