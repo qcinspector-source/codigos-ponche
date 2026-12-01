@@ -225,10 +225,11 @@ var KS = { d: null, matcher: null, porId: {}, hist: [], showing: '', hideAt: 0, 
 
 /** Abre la cámara frontal ('user') o la trasera ('environment'). */
 function abrirCamara(facing) {
-  var v = $('vid');
+  var v = $('vid'); KS.switching = true;
   if (v.srcObject) v.srcObject.getTracks().forEach(function (tr) { tr.stop(); });
   return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: facing } }, audio: false })
-    .then(function (st) { v.srcObject = st; KS.facing = facing; $('stage').classList.toggle('back', facing === 'environment'); return v.play(); });
+    .then(function (st) { v.srcObject = st; KS.facing = facing; $('stage').classList.toggle('back', facing === 'environment'); return v.play(); })
+    .then(function () { KS.switching = false; }, function (e) { KS.switching = false; throw e; });
 }
 /** Cambia de cámara (en modo foto, cambia qué cámara abre el teléfono). */
 function cambiarCamara(facing) {
@@ -283,25 +284,36 @@ function refrescos() {
 }
 
 /* ===== Cámara en vivo ===== */
-var OPTS = null;
+var OPTS = null, OPTS_E = null;
 function bucle() {
-  if (KS.busy) return setTimeout(bucle, 120);
-  KS.busy = true; OPTS = OPTS || new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-  faceapi.detectSingleFace($('vid'), OPTS).withFaceLandmarks(true).withFaceDescriptor().then(function (r) {
-    KS.busy = false; dibujar(r);
+  var v = $('vid');
+  if (KS.busy) return;                                   // ya hay una detección en curso
+  if (KS.switching || !v.videoWidth || v.readyState < 2) { return setTimeout(bucle, 250); }   // cámara cambiando o sin imagen todavía
+  KS.busy = true; KS.busySince = Date.now();
+  var tok = KS.tok = (KS.tok || 0) + 1;
+  OPTS = OPTS || new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+  OPTS_E = OPTS_E || new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });   // al registrar: detecta caras más lejos
+  faceapi.detectSingleFace(v, KS.enrol ? OPTS_E : OPTS).withFaceLandmarks(true).withFaceDescriptor().then(function (r) {
+    if (tok !== KS.tok) return;
+    dibujar(r);
     if (KS.enrol) return tomaEnrol(r);
     if (KS.d && KS.d.admin) { if (KS.showing) ocultar(); hint('⚙️ ' + t('adm_mode')); return; }   // registrando caras: la tarjeta no estorba
     var now = Date.now();
     if (!r) { KS.hist = []; if (now > KS.hideAt) ocultar(); return; }
-    if (r.detection.box.width < $('vid').videoWidth * 0.14) { hint('👣 ' + t('closer')); return; }
+    if (r.detection.box.width < v.videoWidth * 0.14) { hint('👣 ' + t('closer')); return; }
     var m = KS.matcher ? KS.matcher.findBestMatch(r.descriptor) : null, id = m && m.label !== 'unknown' ? m.label : '?';
     KS.hist.push(id); KS.hist = KS.hist.slice(-3);
     if (KS.hist.filter(function (x) { return x === id; }).length >= 2) {   // 2 de 3 cuadros iguales: evita confusiones
       mostrar(id);
       if (id === '?' && now - (KS.lastRef || 0) > 20000) { KS.lastRef = now; cargarDatos().catch(function () {}); }   // quizá la acaban de registrar en otra tablet
     }
-  }).catch(function () { KS.busy = false; }).then(function () { setTimeout(bucle, KS.enrol ? 250 : 180); });
+  }).catch(function () {}).then(function () {
+    if (tok !== KS.tok) return;                          // una detección vieja que se quedó trabada: ya la reemplazó otra
+    KS.busy = false; setTimeout(bucle, KS.enrol ? 200 : 180);
+  });
 }
+/* Vigilante: si una detección se queda trabada (p. ej. al cambiar de cámara), se reinicia el ciclo */
+setInterval(function () { if (KS.listo && !KS.foto && KS.busy && Date.now() - KS.busySince > 4000) { KS.tok++; KS.busy = false; bucle(); } }, 2000);
 function dibujar(r) {
   var v = $('vid'), c = $('cv'); c.width = v.videoWidth; c.height = v.videoHeight; var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
   if (!r) return; var b = r.detection.box; g.lineWidth = Math.max(3, c.width / 250); g.strokeStyle = KS.showing && KS.showing !== '?' ? '#22C55E' : '#60A5FA';
@@ -442,11 +454,15 @@ function enrolar(e) {
 }
 function tomaEnrol(r) {
   var E = KS.enrol, now = Date.now(); if (!E || E.saving) return;
-  if (!r || r.detection.score < 0.7) { E.st.textContent = '🙂 ' + t('look_enroll'); return; }
+  if (!r) { E.st.textContent = '🙂 ' + t('look_enroll'); hint('🙂 ' + t('look_enroll')); return; }
+  var w = KS.foto ? 0 : $('vid').videoWidth;
+  if (w && r.detection.box.width < w * 0.10) { E.st.textContent = '👣 ' + t('closer'); hint('👣 ' + t('closer')); return; }
+  if (r.detection.score < 0.55) { E.st.textContent = '💡 ' + t('look_enroll'); return; }
   if (now - E.last < 700) return;   // tomas separadas para que la cara cambie un poco
   E.last = now; E.desc.push(Array.prototype.slice.call(r.descriptor));
   E.dots.children[E.desc.length - 1].classList.add('on');
   E.st.textContent = t('shot', { n: E.desc.length }) + (E.desc.length < 4 ? ' · ' + t('move') : '');
+  hint('📸 ' + E.st.textContent);
   if (E.desc.length >= 4) { E.saving = true; E.fin(); }
 }
 
