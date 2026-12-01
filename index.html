@@ -28,6 +28,7 @@
   @media (orientation:portrait) and (max-width:900px) { .stage { aspect-ratio:3/4; max-height:68vh; } }
   .stage video, .stage #foto { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
   .stage #foto { display:none; }
+  .stage.back video, .stage.back canvas, .stage.back #foto { transform:none; }
   .stage canvas { position:absolute; inset:0; width:100%; height:100%; transform:scaleX(-1); pointer-events:none; }
   .hint { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); background:rgba(11,18,32,.75); padding:10px 18px; border-radius:999px; font-weight:800; font-size:clamp(15px,2vw,22px); white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; }
   .big { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:none; border-radius:28px; background:#22C55E; color:#fff; font-weight:800; font-size:clamp(22px,4vw,40px); padding:28px 44px; box-shadow:0 18px 40px rgba(0,0,0,.35); z-index:3; }
@@ -183,7 +184,9 @@ var TX = {
   next_photo: ['Bien. Toca el botón verde para la siguiente foto.', 'Good. Tap the green button for the next photo.'],
   saving: ['Guardando…', 'Saving…'], enrolled: ['Rostro de {n} registrado', '{n}’s face registered'],
   notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.'],
-  adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown']
+  adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown'],
+  cam_back: ['Usar cámara trasera', 'Use back camera'], cam_front: ['Usar cámara frontal', 'Use front camera'],
+  e_cam_switch: ['No se pudo cambiar de cámara en este equipo.', 'Could not switch camera on this device.']
 };
 function t(k, v) { var s = (TX[k] || [k, k])[LANG === 'en' ? 1 : 0]; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); }); return s; }
 
@@ -218,7 +221,20 @@ function run(fn, p) {
 
 /* ===== Estado ===== */
 var FA = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
-var KS = { d: null, matcher: null, porId: {}, hist: [], showing: '', hideAt: 0, busy: false, listo: false, foto: false, enrol: null, code: '' };
+var KS = { d: null, matcher: null, porId: {}, hist: [], showing: '', hideAt: 0, busy: false, listo: false, foto: false, enrol: null, code: '', facing: 'user' };
+
+/** Abre la cámara frontal ('user') o la trasera ('environment'). */
+function abrirCamara(facing) {
+  var v = $('vid');
+  if (v.srcObject) v.srcObject.getTracks().forEach(function (tr) { tr.stop(); });
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: facing } }, audio: false })
+    .then(function (st) { v.srcObject = st; KS.facing = facing; $('stage').classList.toggle('back', facing === 'environment'); return v.play(); });
+}
+/** Cambia de cámara (en modo foto, cambia qué cámara abre el teléfono). */
+function cambiarCamara(facing) {
+  if (KS.foto) { KS.facing = facing; $('fi').setAttribute('capture', facing); $('stage').classList.toggle('back', facing === 'environment'); return Promise.resolve(); }
+  return abrirCamara(facing).catch(function () { toast(t('e_cam_switch'), 'err'); return abrirCamara('user').catch(function () {}); });
+}
 
 function pintaTextos() {
   $('tTitle').textContent = t('title'); $('bLang').textContent = LANG === 'en' ? 'ES' : 'EN'; document.documentElement.lang = LANG;
@@ -250,9 +266,7 @@ function iniciar() {
     return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FA + 'model/'), faceapi.nets.faceLandmark68TinyNet.loadFromUri(FA + 'model/'), faceapi.nets.faceRecognitionNet.loadFromUri(FA + 'model/')]);
   }).then(cargarDatos).then(function () {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { cam: true };
-    return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false }).catch(function (e) { throw { cam: true, e: e }; });
-  }).then(function (st) {
-    $('vid').srcObject = st; return $('vid').play();
+    return abrirCamara('user').catch(function (e) { throw { cam: true, e: e }; });
   }).then(function () {
     KS.listo = true; hint('🙂 ' + t('look')); bucle(); despierto(); refrescos();
   }).catch(function (e) {
@@ -379,9 +393,12 @@ function pintarAdmin() {
   var a = $('admin'); clearNode(a); var bx = el('div', 'adm');
   var top = el('div', 'adm-top'); top.appendChild(el('h2', null, '👤 ' + t('adm_t')));
   var ac = el('div'); ac.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-  var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', function () { KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); });
-  var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); });
-  ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
+  var cam = el('button', 'btn soft', KS.facing === 'environment' ? '🤳 ' + t('cam_front') : '📷 ' + t('cam_back')); cam.type = 'button';
+  cam.addEventListener('click', function () { cam.disabled = true; cambiarCamara(KS.facing === 'environment' ? 'user' : 'environment').then(function () { cam.disabled = false; pintarAdmin(); }); });
+  function salir() { KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); if (KS.facing !== 'user') cambiarCamara('user'); }   // la pantalla del ponche siempre usa la frontal
+  var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', salir);
+  var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} salir(); });
+  ac.appendChild(cam); ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
   bx.appendChild(el('p', null, t('adm_lead')));
   var q = el('input'); q.type = 'search'; q.placeholder = '🔍 ' + t('search'); bx.appendChild(q);
   var g = el('div', 'elist'); bx.appendChild(g);
