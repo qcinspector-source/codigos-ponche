@@ -89,7 +89,21 @@
   dialog input[type=password] { width:100%; padding:12px; border:1.5px solid var(--line); border-radius:12px; font:inherit; font-size:22px; letter-spacing:.2em; text-align:center; }
   .shots { display:flex; gap:8px; margin:6px 0; } .shots span { width:18px; height:18px; border-radius:50%; background:#dfe4ee; } .shots span.on { background:#12A37A; }
   .dfoot { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
-  dialog.side { position:fixed; right:16px; bottom:16px; left:auto; top:auto; margin:0; }
+  /* Modo administración: la cámara se queda fija arriba mientras bajas por la lista */
+  body.adm .stage { position:sticky; top:8px; z-index:20; max-height:46vh; }
+  body.adm .elist { max-height:none; }
+  /* Registrando una cara: solo la cámara, grande, con guía y avance encima */
+  body.enrolling #admin, body.enrolling #msg, body.enrolling .top { display:none; }
+  body.enrolling .stage { position:relative; top:0; max-height:none; height:calc(100vh - 28px); aspect-ratio:auto; }
+  .enr { position:absolute; inset:0; display:none; z-index:5; pointer-events:none; }
+  body.enrolling .enr { display:block; }
+  .enr .guide { position:absolute; left:50%; top:46%; width:min(46vw,46vh); height:min(60vw,60vh); transform:translate(-50%,-50%); border:4px dashed rgba(255,255,255,.85); border-radius:50%; box-shadow:0 0 0 100vmax rgba(0,0,0,.35); }
+  .enr .bar { position:absolute; left:12px; right:12px; top:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; background:rgba(11,18,32,.8); border-radius:16px; padding:10px 14px; pointer-events:auto; }
+  .enr .bar b { font-size:clamp(16px,2.2vw,22px); }
+  .enr .shots span { width:22px; height:22px; background:rgba(255,255,255,.3); }
+  .enr .shots span.on { background:#22C55E; }
+  .enr .count { position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); font-size:clamp(80px,16vw,160px); font-weight:800; color:#fff; text-shadow:0 6px 30px rgba(0,0,0,.6); }
+  .enr .cancel { background:#fff; color:#0f172a; border:none; border-radius:12px; padding:8px 14px; font-weight:800; }
 
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#fff; color:var(--ink); border-radius:14px; padding:12px 18px; font-weight:700; box-shadow:0 10px 30px rgba(0,0,0,.35); z-index:100; border-left:5px solid var(--blue); max-width:92vw; }
   .toast.ok { border-color:var(--ok); } .toast.err { border-color:var(--bad); }
@@ -109,6 +123,11 @@
     <canvas id="cv"></canvas>
     <button class="big" id="big" type="button" hidden></button>
     <div class="hint" id="hint"></div>
+    <div class="enr" id="enr">
+      <div class="guide"></div>
+      <div class="count" id="enrCount"></div>
+      <div class="bar"><div><b id="enrName"></b><div class="shots" id="enrShots"><span></span><span></span><span></span><span></span></div></div><button class="cancel" id="enrCancel" type="button"></button></div>
+    </div>
   </div>
   <div id="msg"></div>
   <div id="admin"></div>
@@ -185,6 +204,7 @@ var TX = {
   saving: ['Guardando…', 'Saving…'], enrolled: ['Rostro de {n} registrado', '{n}’s face registered'],
   notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.'],
   adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown'],
+  center: ['Pon la cara dentro del óvalo', 'Put the face inside the oval'], get_ready: ['Prepárate…', 'Get ready…'],
   cam_back: ['Usar cámara trasera', 'Use back camera'], cam_front: ['Usar cámara frontal', 'Use front camera'],
   e_cam_switch: ['No se pudo cambiar de cámara en este equipo.', 'Could not switch camera on this device.']
 };
@@ -402,12 +422,13 @@ function pedirCodigo() {
   d.addEventListener('close', function () { d.remove(); }); document.body.appendChild(d); d.showModal(); i.focus();
 }
 function pintarAdmin() {
+  document.body.classList.add('adm');
   var a = $('admin'); clearNode(a); var bx = el('div', 'adm');
   var top = el('div', 'adm-top'); top.appendChild(el('h2', null, '👤 ' + t('adm_t')));
   var ac = el('div'); ac.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
   var cam = el('button', 'btn soft', KS.facing === 'environment' ? '🤳 ' + t('cam_front') : '📷 ' + t('cam_back')); cam.type = 'button';
   cam.addEventListener('click', function () { cam.disabled = true; cambiarCamara(KS.facing === 'environment' ? 'user' : 'environment').then(function () { cam.disabled = false; pintarAdmin(); }); });
-  function salir() { KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); if (KS.facing !== 'user') cambiarCamara('user'); }   // la pantalla del ponche siempre usa la frontal
+  function salir() { document.body.classList.remove('adm'); KS.code = ''; KS.d.admin = false; clearNode($('admin')); ocultar(); if (KS.facing !== 'user') cambiarCamara('user'); }   // la pantalla del ponche siempre usa la frontal
   var sal = el('button', 'btn line', '🔒 ' + t('exit')); sal.type = 'button'; sal.addEventListener('click', salir);
   var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} salir(); });
   ac.appendChild(cam); ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
@@ -432,39 +453,48 @@ function enrolar(e) {
   if (!KS.listo) return toast(t('notready'), 'err');
   var d = el('dialog'); d.appendChild(el('h3', null, '📸 ' + e.nombre)); d.appendChild(el('p', null, KS.foto ? t('enroll_lead_photo') : t('enroll_lead')));
   var cl = el('label', 'consent'), cc = el('input'); cc.type = 'checkbox'; cl.appendChild(cc); cl.appendChild(el('span', null, t('consent'))); d.appendChild(cl);
-  var sh = el('div', 'shots'); for (var i = 0; i < 4; i++) sh.appendChild(el('span')); d.appendChild(sh);
-  var st = el('p', null, ''); d.appendChild(st);
-  var f = el('div', 'dfoot'), cx = el('button', 'btn line', t('close')), go = el('button', 'btn dark', '📸 ' + t('start')); cx.type = go.type = 'button'; f.appendChild(cx); f.appendChild(go); d.appendChild(f);
-  cx.addEventListener('click', function () { KS.enrol = null; d.close(); });
-  go.addEventListener('click', function () {
-    if (!cc.checked) return toast(t('e_consent'), 'err');
-    go.disabled = true; cl.hidden = true;
-    KS.enrol = { emp: e, desc: [], dots: sh, st: st, last: 0, fin: function () {
-      st.textContent = '⏳ ' + t('saving');
-      run('saveRostroKiosco', { empId: e.id, desc: KS.enrol.desc, consentimiento: true })
-        .then(function () { toast('✅ ' + t('enrolled', { n: e.nombre }), 'ok'); KS.enrol = null; d.close(); return cargarDatos(); })
-        .catch(function (er) { toast(er.message, 'err'); KS.enrol = null; d.close(); });
-    } };
-    st.textContent = '🙂 ' + t('look_enroll');
-    d.close(); d.classList.add('side'); d.show();   // la ventana se hace a un lado para que se vea la cámara
-    if (KS.foto) setTimeout(function () { $('big').click(); }, 50);
-  });
-  d.addEventListener('close', function () { if (!d.classList.contains('side') || !KS.enrol) d.remove(); });
+  var f = el('div', 'dfoot'), cx = el('button', 'btn line', t('cancel')), go = el('button', 'btn dark', '📸 ' + t('start')); cx.type = go.type = 'button'; f.appendChild(cx); f.appendChild(go); d.appendChild(f);
+  cx.addEventListener('click', function () { d.close(); });
+  go.addEventListener('click', function () { if (!cc.checked) return toast(t('e_consent'), 'err'); d.close(); empezarRegistro(e); });
+  d.addEventListener('close', function () { d.remove(); });
   document.body.appendChild(d); d.showModal();
+}
+/** Pantalla de registro: solo la cámara, grande, con óvalo guía. Cuenta 3 segundos y luego toma las 4 fotos. */
+function empezarRegistro(e) {
+  KS.scrollY = window.scrollY;
+  document.body.classList.add('enrolling'); window.scrollTo(0, 0);
+  $('enrName').textContent = e.nombre; $('enrCancel').textContent = '✕ ' + t('cancel');
+  [].forEach.call($('enrShots').children, function (x) { x.classList.remove('on'); });
+  KS.enrol = { emp: e, desc: [], last: 0, startAt: Date.now() + (KS.foto ? 0 : 3000), fin: function () {
+    $('enrCount').textContent = ''; hint('⏳ ' + t('saving'));
+    run('saveRostroKiosco', { empId: e.id, desc: KS.enrol.desc, consentimiento: true })
+      .then(function () { toast('✅ ' + t('enrolled', { n: e.nombre }), 'ok'); terminarRegistro(); return cargarDatos(); })
+      .catch(function (er) { toast(er.message, 'err'); terminarRegistro(); });
+  } };
+  hint('🙂 ' + t('center'));
+  if (KS.foto) setTimeout(function () { $('big').click(); }, 50);
+}
+function terminarRegistro() {
+  KS.enrol = null; $('enrCount').textContent = '';
+  document.body.classList.remove('enrolling');
+  hint('⚙️ ' + t('adm_mode'));
+  setTimeout(function () { window.scrollTo(0, KS.scrollY || 0); }, 50);   // regresa a donde estabas en la lista
 }
 function tomaEnrol(r) {
   var E = KS.enrol, now = Date.now(); if (!E || E.saving) return;
-  if (!r) { E.st.textContent = '🙂 ' + t('look_enroll'); hint('🙂 ' + t('look_enroll')); return; }
+  if (now < E.startAt) { $('enrCount').textContent = Math.ceil((E.startAt - now) / 1000); hint('🙂 ' + t('get_ready') + ' ' + t('center')); return; }
+  $('enrCount').textContent = '';
+  if (!r) { hint('🙂 ' + t('center')); return; }
   var w = KS.foto ? 0 : $('vid').videoWidth;
-  if (w && r.detection.box.width < w * 0.10) { E.st.textContent = '👣 ' + t('closer'); hint('👣 ' + t('closer')); return; }
-  if (r.detection.score < 0.55) { E.st.textContent = '💡 ' + t('look_enroll'); return; }
-  if (now - E.last < 700) return;   // tomas separadas para que la cara cambie un poco
+  if (w && r.detection.box.width < w * 0.10) { hint('👣 ' + t('closer')); return; }
+  if (r.detection.score < 0.55) { hint('💡 ' + t('look_enroll')); return; }
+  if (now - E.last < 900) return;   // tomas separadas para que la cara cambie un poco
   E.last = now; E.desc.push(Array.prototype.slice.call(r.descriptor));
-  E.dots.children[E.desc.length - 1].classList.add('on');
-  E.st.textContent = t('shot', { n: E.desc.length }) + (E.desc.length < 4 ? ' · ' + t('move') : '');
-  hint('📸 ' + E.st.textContent);
+  $('enrShots').children[E.desc.length - 1].classList.add('on');
+  hint('📸 ' + t('shot', { n: E.desc.length }) + (E.desc.length < 4 ? ' · ' + t('move') : ''));
   if (E.desc.length >= 4) { E.saving = true; E.fin(); }
 }
+$('enrCancel').addEventListener('click', terminarRegistro);
 
 /* ===== Botones ===== */
 $('bLang').addEventListener('click', function () { LANG = LANG === 'en' ? 'es' : 'en'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} pintaTextos(); if (KS.showing) { var s = KS.showing; KS.showing = ''; mostrar(s); } });
