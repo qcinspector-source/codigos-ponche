@@ -204,6 +204,7 @@ var TX = {
   saving: ['Guardando…', 'Saving…'], enrolled: ['Rostro de {n} registrado', '{n}’s face registered'],
   notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.'],
   adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown'],
+  res: ['Resolución de la cámara', 'Camera resolution'],
   center: ['Pon la cara dentro del óvalo', 'Put the face inside the oval'], get_ready: ['Prepárate…', 'Get ready…'],
   cam_back: ['Usar cámara trasera', 'Use back camera'], cam_front: ['Usar cámara frontal', 'Use front camera'],
   e_cam_switch: ['No se pudo cambiar de cámara en este equipo.', 'Could not switch camera on this device.']
@@ -243,11 +244,20 @@ function run(fn, p) {
 var FA = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
 var KS = { d: null, matcher: null, porId: {}, hist: [], showing: '', hideAt: 0, busy: false, listo: false, foto: false, enrol: null, code: '', facing: 'user' };
 
+/** Pide a la cámara la resolución más alta que permita. Si el equipo no deja, se queda con la que dio. */
+function subirResolucion(st) {
+  var tr = st.getVideoTracks()[0];
+  if (!tr || !tr.getCapabilities) return Promise.resolve();
+  var c = tr.getCapabilities(), w = c.width && c.width.max, h = c.height && c.height.max;
+  if (!w || !h) return Promise.resolve();
+  return tr.applyConstraints({ width: { ideal: w }, height: { ideal: h } }).catch(function () {});
+}
 /** Abre la cámara frontal ('user') o la trasera ('environment'). */
 function abrirCamara(facing) {
   var v = $('vid'); KS.switching = true;
   if (v.srcObject) v.srcObject.getTracks().forEach(function (tr) { tr.stop(); });
-  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: facing } }, audio: false })
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 4096 }, height: { ideal: 2160 }, facingMode: { ideal: facing } }, audio: false })
+    .then(function (st) { return subirResolucion(st).then(function () { return st; }); })
     .then(function (st) { v.srcObject = st; KS.facing = facing; $('stage').classList.toggle('back', facing === 'environment'); return v.play(); })
     .then(function () { KS.switching = false; }, function (e) { KS.switching = false; throw e; });
 }
@@ -433,6 +443,7 @@ function pintarAdmin() {
   var fs = el('button', 'btn dark', '⛶ ' + t('full')); fs.type = 'button'; fs.addEventListener('click', function () { try { document.documentElement.requestFullscreen(); } catch (e) {} salir(); });
   ac.appendChild(cam); ac.appendChild(sal); ac.appendChild(fs); top.appendChild(ac); bx.appendChild(top);
   bx.appendChild(el('p', null, t('adm_lead')));
+  var vv = $('vid'); if (!KS.foto && vv.videoWidth) bx.appendChild(el('p', null, '🎥 ' + t('res') + ': ' + vv.videoWidth + ' × ' + vv.videoHeight));
   var q = el('input'); q.type = 'search'; q.placeholder = '🔍 ' + t('search'); bx.appendChild(q);
   var g = el('div', 'elist'); bx.appendChild(g);
   function lista() {
