@@ -23,6 +23,8 @@
   .acts { display:flex; gap:8px; }
   .ghost { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.25); border-radius:12px; padding:8px 12px; font-weight:800; }
   #bAdm { opacity:.5; }
+  .reload { background:#2563EB; color:#fff; border:none; border-radius:14px; padding:12px 22px; font-weight:800; font-size:clamp(17px,2vw,22px); box-shadow:0 6px 18px rgba(37,99,235,.45); }
+  .reload:active { transform:scale(.97); }
 
   .stage { position:relative; border-radius:24px; overflow:hidden; background:#000; aspect-ratio:16/9; max-height:72vh; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.45); }
   @media (orientation:portrait) and (max-width:900px) { .stage { aspect-ratio:3/4; max-height:68vh; } }
@@ -115,7 +117,7 @@
   <header class="top">
     <div><h1>📸 <span id="tTitle"></span></h1><div class="sub" id="sub"></div></div>
     <div class="clock" id="clock"></div>
-    <div class="acts"><button class="ghost" id="bLang" type="button"></button><button class="ghost" id="bAdm" type="button">⚙️</button></div>
+    <div class="acts"><button class="reload" id="bReload" type="button"></button><button class="ghost" id="bLang" type="button"></button><button class="ghost" id="bAdm" type="button">⚙️</button></div>
   </header>
   <div class="stage" id="stage">
     <video id="vid" autoplay muted playsinline></video>
@@ -126,7 +128,7 @@
     <div class="enr" id="enr">
       <div class="guide"></div>
       <div class="count" id="enrCount"></div>
-      <div class="bar"><div><b id="enrName"></b><div class="shots" id="enrShots"><span></span><span></span><span></span><span></span></div></div><button class="cancel" id="enrCancel" type="button"></button></div>
+      <div class="bar"><div><b id="enrName"></b><div class="shots" id="enrShots"><span></span><span></span><span></span><span></span></div></div><div style="display:flex;gap:8px"><button class="reload" id="enrReload" type="button"></button><button class="cancel" id="enrCancel" type="button"></button></div></div>
     </div>
   </div>
   <div id="msg"></div>
@@ -205,6 +207,7 @@ var TX = {
   notready: ['La cámara todavía no está lista.', 'The camera is not ready yet.'],
   adm_mode: ['Modo administración: no se muestran números', 'Admin mode: numbers are not shown'],
   res: ['Resolución de la cámara', 'Camera resolution'],
+  reload: ['Recargar', 'Reload'],
   center: ['Pon la cara dentro del óvalo', 'Put the face inside the oval'], get_ready: ['Prepárate…', 'Get ready…'],
   cam_back: ['Usar cámara trasera', 'Use back camera'], cam_front: ['Usar cámara frontal', 'Use front camera'],
   e_cam_switch: ['No se pudo cambiar de cámara en este equipo.', 'Could not switch camera on this device.']
@@ -250,13 +253,14 @@ function subirResolucion(st) {
   if (!tr || !tr.getCapabilities) return Promise.resolve();
   var c = tr.getCapabilities(), w = c.width && c.width.max, h = c.height && c.height.max;
   if (!w || !h) return Promise.resolve();
+  if (w > 1920) { h = Math.round(h * 1920 / w); w = 1920; }   // tope Full HD: más alto pone la cámara en negro en tablets
   return tr.applyConstraints({ width: { ideal: w }, height: { ideal: h } }).catch(function () {});
 }
 /** Abre la cámara frontal ('user') o la trasera ('environment'). */
 function abrirCamara(facing) {
   var v = $('vid'); KS.switching = true;
   if (v.srcObject) v.srcObject.getTracks().forEach(function (tr) { tr.stop(); });
-  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 4096 }, height: { ideal: 2160 }, facingMode: { ideal: facing } }, audio: false })
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: { ideal: facing } }, audio: false })
     .then(function (st) { return subirResolucion(st).then(function () { return st; }); })
     .then(function (st) { v.srcObject = st; KS.facing = facing; $('stage').classList.toggle('back', facing === 'environment'); return v.play(); })
     .then(function () { KS.switching = false; }, function (e) { KS.switching = false; throw e; });
@@ -268,7 +272,7 @@ function cambiarCamara(facing) {
 }
 
 function pintaTextos() {
-  $('tTitle').textContent = t('title'); $('bLang').textContent = LANG === 'en' ? 'ES' : 'EN'; document.documentElement.lang = LANG;
+  $('tTitle').textContent = t('title'); $('bReload').textContent = '🔄 ' + t('reload'); $('enrReload').textContent = '🔄 ' + t('reload'); $('bLang').textContent = LANG === 'en' ? 'ES' : 'EN'; document.documentElement.lang = LANG;
   if (KS.d) $('sub').textContent = t('sub', { n: KS.matcher ? KS.matcher.labeledDescriptors.length : 0 });
   if (KS.foto) $('big').textContent = '📸 ' + t('tap');
   if (KS.listo && !KS.showing && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look'));
@@ -319,7 +323,7 @@ function bucle() {
   var v = $('vid');
   if (KS.busy) return;                                   // ya hay una detección en curso
   if (KS.switching || !v.videoWidth || v.readyState < 2) { return setTimeout(bucle, 250); }   // cámara cambiando o sin imagen todavía
-  KS.busy = true; KS.busySince = Date.now();
+  KS.busy = true; KS.busySince = KS.lastLoop = Date.now();
   var tok = KS.tok = (KS.tok || 0) + 1;
   OPTS = OPTS || new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
   OPTS_E = OPTS_E || new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });   // al registrar: detecta caras más lejos
@@ -342,6 +346,26 @@ function bucle() {
     KS.busy = false; setTimeout(bucle, KS.enrol ? 200 : 180);
   });
 }
+/* Vigilante de cámara: si la imagen se apaga o se congela, vuelve a abrir la cámara sola */
+var CAM = { t: -1, since: Date.now(), fixing: false };
+function camaraMal() {
+  var v = $('vid'), st = v.srcObject, tr = st && st.getVideoTracks()[0];
+  if (!tr || tr.readyState === 'ended' || tr.muted) return true;
+  if (!v.videoWidth || v.readyState < 2) return true;
+  if (v.currentTime !== CAM.t) { CAM.t = v.currentTime; CAM.since = Date.now(); return false; }
+  return Date.now() - CAM.since > 5000;   // imagen congelada 5 s
+}
+function revisarCamara() {
+  if (!KS.listo || KS.foto || KS.switching || CAM.fixing || document.hidden) return;
+  if (camaraMal()) {
+    CAM.fixing = true;
+    abrirCamara(KS.facing || 'user').catch(function () {}).then(function () { CAM.fixing = false; CAM.since = Date.now(); KS.tok++; KS.busy = false; bucle(); });
+    return;
+  }
+  if (!KS.busy && Date.now() - (KS.lastLoop || 0) > 5000) { KS.tok++; bucle(); }   // el ciclo de detección se detuvo: arrancarlo
+}
+setInterval(revisarCamara, 3000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { CAM.since = Date.now(); setTimeout(revisarCamara, 500); despierto(); } });
 /* Vigilante: si una detección se queda trabada (p. ej. al cambiar de cámara), se reinicia el ciclo */
 setInterval(function () { if (KS.listo && !KS.foto && KS.busy && Date.now() - KS.busySince > 4000) { KS.tok++; KS.busy = false; bucle(); } }, 2000);
 function dibujar(r) {
@@ -506,8 +530,10 @@ function tomaEnrol(r) {
   if (E.desc.length >= 4) { E.saving = true; E.fin(); }
 }
 $('enrCancel').addEventListener('click', terminarRegistro);
+$('enrReload').addEventListener('click', function () { location.reload(); });
 
 /* ===== Botones ===== */
+$('bReload').addEventListener('click', function () { location.reload(); });
 $('bLang').addEventListener('click', function () { LANG = LANG === 'en' ? 'es' : 'en'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} pintaTextos(); if (KS.showing) { var s = KS.showing; KS.showing = ''; mostrar(s); } });
 $('bAdm').addEventListener('click', function () { if (KS.d) pedirCodigo(); });
 $('card').addEventListener('click', toggleMini);
