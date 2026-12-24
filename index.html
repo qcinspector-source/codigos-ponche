@@ -220,6 +220,20 @@ function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.cla
 function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); }
 function toast(m, kind) { var x = el('div', 'toast ' + (kind || ''), m); document.body.appendChild(x); setTimeout(function () { x.remove(); }, kind === 'err' ? 7000 : 4000); }
 function hint(txt) { $('hint').textContent = txt; $('hint').style.display = txt ? '' : 'none'; }
+/* Sin señal: nunca mostrar números de otro día. KS.asigFecha = día en que llegó la lista; KS.okAt = última vez que contestó el servidor. */
+function txk(es, en) { return LANG === 'en' ? en : es; }
+function hoyLocal() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function asigDeHoy() { return !!KS.asigFecha && KS.asigFecha === hoyLocal(); }
+function marcaOk() { KS.asigFecha = hoyLocal(); KS.okAt = Date.now(); revisarSenal(); }
+function revisarSenal() {
+  var b = document.getElementById('pvOff');
+  if (!b) { b = document.createElement('div'); b.id = 'pvOff'; b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#dc2626;color:#fff;font-weight:800;font-size:20px;text-align:center;padding:12px 10px;display:none'; document.body.appendChild(b); }
+  var lejos = KS.okAt && (Date.now() - KS.okAt > 120000), viejo = KS.d && !asigDeHoy();
+  if (!lejos && !viejo) { b.style.display = 'none'; return; }
+  var hora = KS.okAt ? new Date(KS.okAt).toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit' }) : '—';
+  b.textContent = '📡 ' + (viejo ? txk('Sin internet: todavía no hay números de hoy', 'No internet: today\'s numbers are not loaded yet') : txk('Sin internet', 'No internet')) + ' · ' + txk('último dato ', 'last update ') + hora;
+  b.style.display = '';
+}
 function avatar(name) {
   var p = (String(name || '?').trim() || '?').split(/\s+/), ini = ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#DBEAFE"/><text x="32" y="41" font-family="Arial" font-size="26" font-weight="700" text-anchor="middle" fill="#1E40AF">' + ini.replace(/[<&]/g, '') + '</text></svg>');
@@ -282,7 +296,7 @@ setInterval(function () { $('clock').textContent = new Date().toLocaleTimeString
 
 function cargarDatos() {
   return run('getKiosco').then(function (d) {
-    KS.d = d; KS.porId = {}; d.empleados.forEach(function (e) { KS.porId[e.id] = e; });
+    KS.d = d; marcaOk(); KS.porId = {}; d.empleados.forEach(function (e) { KS.porId[e.id] = e; });
     var lab = d.empleados.filter(function (e) { return e.desc && e.desc.length; })
       .map(function (e) { return new faceapi.LabeledFaceDescriptors(e.id, e.desc.map(function (x) { return new Float32Array(x); })); });
     KS.matcher = lab.length ? new faceapi.FaceMatcher(lab, d.umbral || 0.5) : null;
@@ -313,8 +327,9 @@ function despierto() { try { if (navigator.wakeLock) navigator.wakeLock.request(
 function refrescos() {
   setInterval(function () { cargarDatos().catch(function () {}); }, 10 * 60 * 1000);   // empleados nuevos sin recargar
   setInterval(function () {   // si mueves a alguien de proyecto, el número cambia; si registran caras en otra tablet, se bajan
-    run('getKioscoAsig').then(function (a) { KS.d.asig = a.asig; if (a.ver && a.ver !== KS.d.ver) cargarDatos().catch(function () {}); }).catch(function () {});
+    run('getKioscoAsig').then(function (a) { KS.d.asig = a.asig; marcaOk(); if (a.ver && a.ver !== KS.d.ver) cargarDatos().catch(function () {}); }).catch(function () { revisarSenal(); });
   }, 30 * 1000);
+  setInterval(revisarSenal, 15 * 1000);   /* cambio de día o sin señal: avisa aunque nadie se pare enfrente */
 }
 
 /* ===== Cámara en vivo ===== */
@@ -416,7 +431,7 @@ function mostrar(id) {
   if (e) {
     ponFoto($('cFoto'), e.foto, e.nombre);
     $('cHi').textContent = t('hi', { n: e.nombre.split(' ')[0] }); $('cNom').textContent = e.nombre;
-    var a = (KS.d.asig || {})[id];
+    var hoyOk = asigDeHoy(), a = hoyOk ? (KS.d.asig || {})[id] : null;   /* sin lista de hoy: no se muestra número */
     if (a && !a.ausente && a.codigo) {
       if (a.proyecto) chips.appendChild(el('span', 'p', '🏗️ ' + a.proyecto));
       if (a.proceso) chips.appendChild(el('span', null, '⚙️ ' + a.proceso));
@@ -424,7 +439,9 @@ function mostrar(id) {
       $('cMsg').textContent = '✅ ' + t('punch_now') + ' · ' + hora; hint('✅ ' + t('punch_now'));
     } else {
       c.classList.add('warn'); $('cIco').textContent = '!'; $('cLb').textContent = '';
-      $('cNum').textContent = a && a.ausente ? t('absent') : t('no_asig'); $('cMsg').textContent = '👉 ' + t('ask_sup'); hint('');
+      if (!hoyOk) { $('cIco').textContent = '📡'; $('cNum').textContent = txk('Sin conexión: no se puede mostrar tu número de hoy', 'No connection: cannot show today\'s number'); $('cMsg').textContent = '👉 ' + txk('Avisa a tu supervisor', 'Tell your supervisor'); revisarSenal(); }
+      else { $('cNum').textContent = a && a.ausente ? t('absent') : t('no_asig'); $('cMsg').textContent = '👉 ' + t('ask_sup'); }
+      hint('');
     }
   } else {
     c.classList.add('unk'); $('cIco').textContent = '?'; $('cFoto').src = avatar('?');
