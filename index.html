@@ -116,7 +116,7 @@
 <div class="wrap">
   <header class="top">
     <div><h1>📸 <span id="tTitle"></span></h1><div class="sub" id="sub"></div></div>
-    <div class="clock" id="clock"></div>
+    <div style="text-align:center"><div class="clock" id="clock"></div><div id="diaNum" style="font-weight:800;font-size:clamp(14px,1.6vw,18px);border-radius:10px;padding:3px 10px;margin-top:2px"></div></div>
     <div class="acts"><button class="reload" id="bReload" type="button"></button><button class="ghost" id="bLang" type="button"></button><button class="ghost" id="bAdm" type="button">⚙️</button></div>
   </header>
   <div class="stage" id="stage">
@@ -292,7 +292,16 @@ function pintaTextos() {
   if (KS.listo && !KS.showing && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look'));
   if (KS.d && KS.d.admin) pintarAdmin();
 }
-setInterval(function () { $('clock').textContent = new Date().toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }, 1000);
+setInterval(function () { $('clock').textContent = new Date().toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); pintarDia(); }, 1000);
+function pintarDia() {
+  var el = $('diaNum'); if (!el) return;
+  if (!KS.asigFecha) { el.textContent = txk('Números: cargando…', 'Numbers: loading…'); el.style.background = '#334155'; el.style.color = '#fff'; return; }
+  var p = KS.asigFecha.split('-'), f = new Date(+p[0], +p[1] - 1, +p[2]);
+  var txt = f.toLocaleDateString(LANG === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+  var hoy = asigDeHoy();
+  el.textContent = (hoy ? '✅ ' + txk('Números de hoy: ', 'Today\'s numbers: ') : '⚠️ ' + txk('Números del ', 'Numbers from ')) + txt;
+  el.style.background = hoy ? '#16a34a' : '#dc2626'; el.style.color = '#fff';
+}
 
 function cargarDatos() {
   return run('getKiosco').then(function (d) {
