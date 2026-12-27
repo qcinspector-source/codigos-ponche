@@ -299,7 +299,8 @@ function pintarDia() {
   var p = KS.asigFecha.split('-'), f = new Date(+p[0], +p[1] - 1, +p[2]);
   var txt = f.toLocaleDateString(LANG === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
   var hoy = asigDeHoy();
-  el.textContent = (hoy ? '✅ ' + txk('Números de hoy: ', 'Today\'s numbers: ') : '⚠️ ' + txk('Números del ', 'Numbers from ')) + txt;
+  var hora = KS.okAt ? new Date(KS.okAt).toLocaleTimeString(LANG === 'en' ? 'en-US' : 'es-MX', { hour: '2-digit', minute: '2-digit' }) : '—';
+  el.textContent = (hoy ? '✅ ' + txk('Números de hoy: ', 'Today\'s numbers: ') : '⚠️ ' + txk('Números del ', 'Numbers from ')) + txt + ' · ' + txk('actualizado ', 'updated ') + hora;
   el.style.background = hoy ? '#16a34a' : '#dc2626'; el.style.color = '#fff';
 }
 
