@@ -72,20 +72,41 @@
   .card.mini .numbox { position:absolute; right:10px; top:50%; transform:translateY(-50%); padding:4px 12px; border-radius:12px; }
   .card.mini .num { font-size:28px; } .card.mini.warn .num, .card.mini.unk .num { font-size:12px; padding:0; max-width:110px; }
   .card.mini .c-who { padding-right:92px; }
-  :root { --cw:min(560px,58vw); --mw:min(300px,30vw); --gp:18px; }
-  #camMini { position:fixed; z-index:61; display:none; overflow:hidden; background:#000; border:4px solid #fff; border-radius:22px; box-shadow:0 20px 50px rgba(0,0,0,.6); pointer-events:none;
-    width:var(--mw); aspect-ratio:3/4; top:50%; transform:translateY(-50%); left:calc(50% + (var(--cw) + var(--gp) - var(--mw)) / 2); }
-  body.camOn #camMini { display:block; }
-  #camMini video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
-  #camMini.back video { transform:none; }
-  #camMini .tag { position:absolute; left:8px; top:8px; background:rgba(220,38,38,.9); color:#fff; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800; }
-  #camMini .tag::before { content:'●'; margin-right:5px; animation:pvBlink 1s infinite; }
+  .panel, .stage .guia, .stage .tagv, .stage .nx, .cbar { display:none; }
+  .stage canvas { object-fit:cover; }
+  body.fijo:not(.adm):not(.enrolling) .duo { flex:1; display:flex; gap:22px; align-items:center; justify-content:center; }
+  body.fijo:not(.adm):not(.enrolling) .panel { display:flex; flex-direction:column; width:min(600px,56vw); min-height:min(480px,62vh); background:#fff; color:var(--ink); border-radius:30px; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.5); }
+  body.fijo:not(.adm):not(.enrolling) .espera { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:24px 28px; border-top:8px solid #cbd5e1; }
+  body.fijo:not(.adm):not(.enrolling) .panel.on .espera { display:none; }
+  .es-ico { font-size:72px; line-height:1; display:none; animation:pvBob 1.6s ease-in-out infinite; }
+  @keyframes pvBob { 50% { transform:translateX(12px); } }
+  .panel.mira .es-ico { display:block; }
+  .es-spin { display:none; width:56px; height:56px; border-radius:50%; border:6px solid #e2e8f0; border-top-color:#2563EB; animation:pvSpin .8s linear infinite; }
+  @keyframes pvSpin { to { transform:rotate(360deg); } }
+  .panel.leyendo .es-spin { display:block; }
+  .es-txt { font-size:clamp(24px,2.8vw,36px); font-weight:800; line-height:1.15; }
+  .es-sub { color:#64748b; font-weight:700; font-size:17px; }
+  body.fijo:not(.adm):not(.enrolling) .card { position:static; transform:none; width:auto; max-height:none; flex:1; justify-content:center; display:none; opacity:1; visibility:visible; box-shadow:none; border-radius:0; cursor:default; }
+  body.fijo:not(.adm):not(.enrolling) .card.on { display:flex; animation:pvPop .28s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes pvPop { from { opacity:0; transform:scale(.95); } to { opacity:1; transform:scale(1); } }
+  body.fijo:not(.adm):not(.enrolling) .c-tap { display:none; }
+  body.fijo:not(.adm):not(.enrolling) .cbar { display:block; height:6px; border-radius:6px; background:#e2e8f0; overflow:hidden; }
+  .cbar i { display:block; height:100%; width:100%; background:var(--ac); transition:width .2s linear; }
+  body.fijo:not(.adm):not(.enrolling) .stage { width:min(360px,32vw); max-width:calc((100vh - 150px) * .75); aspect-ratio:3/4; max-height:none; flex-shrink:0; border:4px solid #fff; transition:border-color .2s; }
+  body.fijo:not(.adm):not(.enrolling) .stage.cara { border-color:#22c55e; }
+  body.fijo:not(.adm):not(.enrolling) .stage .hint { display:none !important; }
+  body.fijo:not(.adm):not(.enrolling) .stage .guia { display:block; position:absolute; left:20%; top:16%; width:60%; height:52%; border:3px dashed rgba(255,255,255,.7); border-radius:50%; pointer-events:none; }
+  body.fijo:not(.adm):not(.enrolling) .stage.cara .guia, body.fijo:not(.adm):not(.enrolling) .stage.nofoto .guia { display:none; }
+  body.fijo:not(.adm):not(.enrolling) .stage .tagv { display:block; position:absolute; left:10px; top:10px; background:rgba(220,38,38,.9); color:#fff; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800; }
+  .stage .tagv::before { content:'●'; margin-right:5px; animation:pvBlink 1s infinite; }
   @keyframes pvBlink { 50% { opacity:.2; } }
-  #camMini .nx { position:absolute; left:8px; right:8px; bottom:8px; background:rgba(11,18,32,.8); color:#fff; border-radius:12px; padding:6px 8px; font-size:13px; font-weight:800; text-align:center; }
-  body.camOn .card.on:not(.mini) { width:var(--cw); left:calc(50% - (var(--gp) + var(--mw)) / 2); }
+  body.fijo:not(.adm):not(.enrolling) .stage .nx { display:block; position:absolute; left:10px; right:10px; bottom:10px; background:rgba(11,18,32,.8); color:#fff; border-radius:12px; padding:7px 8px; font-size:14px; font-weight:800; text-align:center; }
+  body.fijo:not(.adm):not(.enrolling) .stage.nofoto .tagv, body.fijo:not(.adm):not(.enrolling) .stage.nofoto .nx { display:none; }
   @media (orientation:portrait) {
-    #camMini { --mw:min(240px,46vw); aspect-ratio:4/3; top:12px; transform:translateX(-50%); left:50%; }
-    body.camOn .card.on:not(.mini) { width:min(640px,94vw); left:50%; top:calc(50% + 70px); }
+    body.fijo:not(.adm):not(.enrolling) .duo { flex-direction:column-reverse; justify-content:center; }
+    body.fijo:not(.adm):not(.enrolling) .panel { width:min(640px,94vw); min-height:0; }
+    body.fijo:not(.adm):not(.enrolling) .stage { width:min(340px,70vw); max-width:none; aspect-ratio:4/3; }
+    @keyframes pvBob { 50% { transform:translateY(-10px); } }
   }
   @media (max-width:600px) { .card { padding:18px; gap:12px; } .card img { width:76px; height:76px; } .num { font-size:clamp(64px,22vw,110px); } .c-foot { flex-direction:column; align-items:flex-start; gap:4px; } }
 
@@ -132,14 +153,17 @@
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
 </style>
 </head>
-<body>
+<body class="fijo">
 <div class="wrap">
   <header class="top">
     <div><h1>📸 <span id="tTitle"></span></h1><div class="sub" id="sub"></div></div>
     <div class="mid"><div class="clock" id="clock"></div><div id="diaNum"></div></div>
     <div class="acts"><button class="reload" id="bReload" type="button"></button><button class="ghost" id="bLang" type="button"></button><button class="ghost" id="bAdm" type="button">⚙️</button></div>
   </header>
+  <div class="duo" id="duo">
+  <div class="panel" id="panel"><div class="espera"><div class="es-ico" id="esIco"></div><div class="es-spin"></div><div class="es-txt" id="esTxt"></div><div class="es-sub" id="esSub"></div></div></div>
   <div class="stage" id="stage">
+    <div class="guia"></div><div class="tagv" id="tagV"></div><div class="nx" id="nx"></div>
     <video id="vid" autoplay muted playsinline></video>
     <img id="foto" alt="">
     <canvas id="cv"></canvas>
@@ -150,6 +174,7 @@
       <div class="count" id="enrCount"></div>
       <div class="bar"><div><b id="enrName"></b><div class="shots" id="enrShots"><span></span><span></span><span></span><span></span></div></div><div style="display:flex;gap:8px"><button class="reload" id="enrReload" type="button"></button><button class="cancel" id="enrCancel" type="button"></button></div></div>
     </div>
+  </div>
   </div>
   <div id="msg"></div>
   <div id="admin"></div>
@@ -162,8 +187,8 @@
   </div>
   <div class="numbox"><div class="lb" id="cLb"></div><div class="num" id="cNum"></div></div>
   <div class="c-foot"><span id="cMsg"></span><span class="c-tap" id="cTap"></span></div>
+  <div class="cbar"><i id="cBar"></i></div>
 </div>
-<div id="camMini"><video id="vidMini" autoplay muted playsinline></video><div class="tag" id="camTag"></div><div class="nx" id="camNx"></div></div>
 <input type="file" id="fi" accept="image/*" capture="user" hidden>
 
 <script>
@@ -240,7 +265,25 @@ function $(id) { return document.getElementById(id); }
 function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function clearNode(n) { while (n.firstChild) n.removeChild(n.firstChild); }
 function toast(m, kind) { var x = el('div', 'toast ' + (kind || ''), m); document.body.appendChild(x); setTimeout(function () { x.remove(); }, kind === 'err' ? 7000 : 4000); }
-function hint(txt) { $('hint').textContent = txt; $('hint').style.display = txt ? '' : 'none'; }
+function hint(txt) { $('hint').textContent = txt; $('hint').style.display = txt ? '' : 'none'; pintarEspera(txt); }
+function esFijo() { var b = document.body.classList; return b.contains('fijo') && !b.contains('adm') && !b.contains('enrolling'); }
+function pintarEspera(txt) {
+  var p = $('panel'); if (!p || !txt) return;
+  var look = txt.indexOf(t('look')) !== -1, leer = txt.indexOf(t('reading')) !== -1;
+  p.classList.toggle('mira', look); p.classList.toggle('leyendo', leer);
+  $('esIco').textContent = look ? (matchMedia('(orientation:portrait)').matches ? '👆' : '👉') : '';
+  $('esTxt').textContent = look ? t('look') : leer ? t('reading') : txt;
+  $('esSub').textContent = look ? txk('Párate de frente, a un paso de la tableta', 'Stand facing the tablet, one step away') : leer ? txk('Quédate quieto un segundo', 'Hold still for a second') : '';
+  if (!KS.showing) nx(leer ? 'leer' : 'mira');
+}
+function nx(k) {
+  var n = $('nx'), s = $('stage'); if (!n) return;
+  s.classList.toggle('nofoto', !!KS.foto); $('tagV').textContent = txk('EN VIVO', 'LIVE');
+  n.textContent = k === 'leer' ? '🔍 ' + txk('Te estoy viendo…', 'I can see you…') : k === 'sig' ? '👀 ' + txk('Siguiente: párate al frente', 'Next: step in front') : '🙂 ' + txk('Mira aquí', 'Look here');
+  s.classList.toggle('cara', k !== 'mira');
+}
+/* Barrita: cuánto le queda a la tarjeta en pantalla */
+setInterval(function () { var b = $('cBar'); if (!b || !KS.showing) return; var seg = ((KS.d && KS.d.segundos) || 8) * 1000; b.style.width = Math.max(0, Math.min(1, (KS.hideAt - Date.now()) / seg)) * 100 + '%'; }, 200);
 /* Sin señal: nunca mostrar números de otro día. KS.asigFecha = día en que llegó la lista; KS.okAt = última vez que contestó el servidor. */
 function txk(es, en) { return LANG === 'en' ? en : es; }
 function hoyLocal() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -339,6 +382,7 @@ function cargarScript(src) { return new Promise(function (res, rej) { var s = do
 function aviso(txt) { clearNode($('msg')); if (txt) $('msg').appendChild(el('div', 'msg', '⚠️ ' + txt)); }
 
 function iniciar() {
+  $('panel').appendChild($('card'));   /* la tarjeta vive dentro del recuadro de la izquierda */
   pintaTextos();
   if (!CFG.api || !CFG.k) { hint(''); aviso(t('setup')); return; }
   hint('⏳ ' + t('loading'));
@@ -381,6 +425,7 @@ function bucle() {
     var now = Date.now();
     if (!r) { KS.hist = []; if (now > KS.hideAt) ocultar(); return; }
     if (r.detection.box.width < v.videoWidth * 0.14) { hint('👣 ' + t('closer')); return; }
+    if (!KS.showing) hint('🔍 ' + t('reading'));
     var m = KS.matcher ? KS.matcher.findBestMatch(r.descriptor) : null, id = m && m.label !== 'unknown' ? m.label : '?';
     KS.hist.push(id); KS.hist = KS.hist.slice(-3);
     if (KS.hist.filter(function (x) { return x === id; }).length >= 2) {   // 2 de 3 cuadros iguales: evita confusiones
@@ -479,23 +524,16 @@ function mostrar(id) {
     $('cHi').textContent = ''; $('cNom').textContent = t('unknown'); $('cLb').textContent = ''; $('cNum').textContent = t('ask_hr'); $('cMsg').textContent = ''; hint('');
   }
   $('cTap').textContent = t('tap_min');
-  c.classList.add('on'); $('stage').classList.add('cardOn'); camMini(true);
-}
-function camMini(on) {
-  var b = document.body, m = $('camMini'), vm = $('vidMini'), v = $('vid');
-  if (!on || KS.foto || !v.srcObject) { b.classList.remove('camOn'); return; }
-  if (vm.srcObject !== v.srcObject) vm.srcObject = v.srcObject;
-  m.classList.toggle('back', KS.facing === 'environment');
-  $('camTag').textContent = txk('EN VIVO', 'LIVE'); $('camNx').textContent = '👀 ' + txk('Siguiente: párate al frente', 'Next: step in front');
-  b.classList.add('camOn'); var p = vm.play(); if (p && p.catch) p.catch(function () {});
+  c.classList.add('on'); $('stage').classList.add('cardOn'); $('panel').classList.add('on'); $('cBar').style.width = '100%'; nx('sig');
 }
 function toggleMini() {
+  if (esFijo()) return;   /* pantalla fija: la tarjeta no se mueve */
   var c = $('card'); if (!c.classList.contains('on')) return;
-  var mini = c.classList.toggle('mini'); $('stage').classList.toggle('cardOn', !mini); camMini(!mini); $('cTap').textContent = mini ? '' : t('tap_min');
+  var mini = c.classList.toggle('mini'); $('stage').classList.toggle('cardOn', !mini); $('cTap').textContent = mini ? '' : t('tap_min');
   if (mini) { if (KS.foto) { $('foto').style.display = 'none'; hint('📸 ' + t('tap_h')); } else hint('🙂 ' + t('look')); }
   KS.hideAt = Date.now() + ((KS.d && KS.d.segundos) || 8) * 1000; if (KS.foto) autoOff();
 }
-function ocultar() { camMini(false); $('card').classList.remove('on', 'mini'); $('stage').classList.remove('cardOn'); KS.showing = ''; if (KS.listo && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look')); }
+function ocultar() { $('panel').classList.remove('on'); $('card').classList.remove('on', 'mini'); $('stage').classList.remove('cardOn'); KS.showing = ''; if (KS.listo && !KS.enrol) hint(KS.foto ? '📸 ' + t('tap_h') : '🙂 ' + t('look')); }
 
 /* ===== Administración ===== */
 function pedirCodigo() {
